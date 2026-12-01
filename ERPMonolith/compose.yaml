@@ -1,12 +1,34 @@
 services:
-  rabbitmq:
-    image: 'rabbitmq:latest'
+  erpmonolith-db:
+    image: postgres:18
+    container_name: erpmonolith_db
     environment:
-      - 'RABBITMQ_DEFAULT_PASS=secret'
-      - 'RABBITMQ_DEFAULT_USER=myuser'
+      POSTGRES_DB: erpmonolith
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - '5672'
-  redis:
-    image: 'redis:latest'
+      - "5430:5432"
+    volumes:
+      - erpmonolith-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+
+  erpmonolith-app:
+    build: .
+    container_name: erpmonolith-app
+    depends_on:
+      erpmonolith-db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://erpmonolith-db:5432/erpmonolith
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
     ports:
-      - '6379'
+      - "9080:8080"
+
+volumes:
+  erpmonolith-postgres-data:
